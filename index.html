@@ -679,6 +679,12 @@ if ("serviceWorker" in navigator) {
   const WORKER_API = "https://portafoglio-pro-alerts.damdau.workers.dev";
   const $ = id => document.getElementById(id);
   const status = (s) => { if ($("pushStatus")) $("pushStatus").textContent = "Stato: " + s; };
+  function setButtons(active) {
+    if ($("pushEnable")) $("pushEnable").style.display = active ? "none" : "inline-block";
+    if ($("pushDisable")) $("pushDisable").style.display = active ? "inline-block" : "none";
+  }
+  // Nasconde entrambi i pulsanti finché non viene verificato lo stato reale.
+  setButtons(false);
   function b64ToBytes(s) {
     const pad = "=".repeat((4 - s.length % 4) % 4);
     const raw = atob((s + pad).replace(/-/g, "+").replace(/_/g, "/"));
@@ -722,6 +728,7 @@ if ("serviceWorker" in navigator) {
     });
     if (!save.ok) throw new Error("Registrazione iPhone non riuscita (" + save.status + ")");
     await sendConfig(sub);
+    setButtons(true);
     status("notifiche attive per 3 posizioni");
   }
   async function disable() {
@@ -731,6 +738,7 @@ if ("serviceWorker" in navigator) {
       await fetch(WORKER_API + "/unsubscribe", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({endpoint:sub.endpoint})});
       await sub.unsubscribe();
     }
+    setButtons(false);
     status("notifiche disattivate");
   }
   $("pushEnable")?.addEventListener("click", async () => {
@@ -742,8 +750,19 @@ if ("serviceWorker" in navigator) {
   });
   if ("serviceWorker" in navigator) navigator.serviceWorker.ready.then(async reg => {
     const sub = await reg.pushManager?.getSubscription();
-    if (sub) { status("dispositivo registrato"); try { await sendConfig(sub); } catch(e) { status("registrato; aggiornamento soglie non riuscito"); } }
-  }).catch(()=>{});
+    if (sub && Notification.permission === "granted") {
+      setButtons(true);
+      status("notifiche attive per 3 posizioni");
+      try { await sendConfig(sub); }
+      catch(e) { status("dispositivo registrato; aggiornamento soglie non riuscito"); }
+    } else {
+      setButtons(false);
+      status(Notification.permission === "denied" ? "permesso notifiche negato" : "notifiche disattivate");
+    }
+  }).catch(() => {
+    setButtons(false);
+    status("stato notifiche non verificabile");
+  });
 })();
 </script>
 
