@@ -805,6 +805,18 @@ async function submitTransaction(){
 document.getElementById("txSubmit")?.addEventListener("click",submitTransaction);
 document.getElementById("txType")?.addEventListener("change",e=>{document.getElementById("txExisting").disabled=false;});
 refreshTickerLists();
+async function restoreCustomCharts(){
+  const customPositions=POS.filter(p=>p.custom);
+  if(!customPositions.length) return;
+  const results=await Promise.allSettled(customPositions.map(p=>loadCustomHistory(p)));
+  const failed=results.filter(x=>x.status==="rejected").length;
+  buildCards();
+  buildMain();
+  if(failed){
+    const status=document.getElementById("txStatus");
+    if(status) status.textContent="Attenzione: storico non recuperato per "+failed+" titolo/i personalizzato/i. Riprova più tardi.";
+  }
+}
 
 /* ---------- init ---------- */
 loadParams();
@@ -815,6 +827,7 @@ tick();
 try {
   buildCards();
   renderKPIs(); renderAlert(); renderITable(); renderDTable(); renderMonitorSummary(); buildMain();
+  restoreCustomCharts().catch(e=>console.warn("Ripristino grafici personalizzati non riuscito",e));
 } catch(initError) {
   console.error("Portafoglio Pro: errore inizializzazione interfaccia", initError);
   const alert = document.getElementById("alert");
