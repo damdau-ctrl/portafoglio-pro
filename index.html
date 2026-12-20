@@ -782,7 +782,9 @@ async function submitTransaction(){
       const candidate={t:"USR:"+symbol.toUpperCase(),name:name.trim(),symbol:symbol.toUpperCase(),shares:qty,cost:price,stop:price*.9,target:price*1.15,verdict:"Posizione inserita dall'utente",custom:true,realized:0};
       status.textContent="Verifico storico e quotazione prima di creare la posizione…";
       await loadCustomHistory(candidate);
-      const q=await fetchYahooQuote(candidate.t);
+      PRICE_SOURCE.symbols[candidate.t]=candidate.symbol;
+      let q;
+      try{q=await fetchYahooQuote(candidate.t);}finally{delete PRICE_SOURCE.symbols[candidate.t];}
       p=addRuntimeHolding(name,symbol,qty,price); state.live[p.t]=q;
     }else if(type==="buy"){
       const oldValue=p.shares*p.cost, addedValue=qty*price;
