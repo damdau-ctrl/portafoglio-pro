@@ -239,7 +239,7 @@ function radChip(p, stop, target){
 function divSum(){
   let s=0;
   for(const p of POS){
-    for(const dv of DIVS[p.t]){ const y=+dv.date.slice(0,4); if(y===2025||y===2026) s += dv.amount*p.shares; }
+    for(const dv of (DIVS[p.t]||[])){ const y=+dv.date.slice(0,4); if(y===2025||y===2026) s += dv.amount*p.shares; }
   }
   return s;
 }
@@ -537,7 +537,7 @@ function renderDTable(){
   const rows = POS.map(p=>{
     if(p.custom) return `<tr><td>${p.name}</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>`;
     let s25=0, s26=0;
-    for(const dv of DIVS[p.t]){ const y=+dv.date.slice(0,4);
+    for(const dv of (DIVS[p.t]||[])){ const y=+dv.date.slice(0,4);
       if(y===2025) s25+=dv.amount*p.shares; else if(y===2026) s26+=dv.amount*p.shares; }
     return `<tr><td>${p.name}</td><td>€${fmt(s25)}</td><td>€${fmt(s26)}</td><td><b>€${fmt(s25+s26)}</b></td><td style="text-align:left;color:var(--mut)">${nxt[p.t]||"—"}</td></tr>`;
   }).join("");
