@@ -344,10 +344,10 @@ function buildCards(){
     <div class="grid2">
       <div class="kv"><span class="l">Stop</span><span class="v" id="pc${i}stop"></span></div>
       <div class="kv"><span class="l">Target</span><span class="v" id="pc${i}tgt"></span></div>
-      <div class="kv"><span class="l">RSI14</span><span class="v">${fmt(IND[p.t].rsi,1)}</span></div>
-      <div class="kv"><span class="l">vs MM200</span><span class="v ${cls(IND[p.t].vs200)}">${signed(IND[p.t].vs200)}%</span></div>
-      <div class="kv"><span class="l">52w</span><span class="v">${fmt(IND[p.t].low52)} – ${fmt(IND[p.t].high52)}</span></div>
-      <div class="kv"><span class="l">Vol ann.</span><span class="v">${fmt(IND[p.t].vol20,1)}%</span></div>
+      <div class="kv"><span class="l">RSI14</span><span class="v">${IND[p.t]?.rsi==null?"—":fmt(IND[p.t].rsi,1)}</span></div>
+      <div class="kv"><span class="l">vs MM200</span><span class="v ${cls(IND[p.t]?.vs200)}">${IND[p.t]?.vs200==null?"—":signed(IND[p.t].vs200)+"%"}</span></div>
+      <div class="kv"><span class="l">52w</span><span class="v">${IND[p.t]?.low52==null?"—":fmt(IND[p.t].low52)+" – "+fmt(IND[p.t].high52)}</span></div>
+      <div class="kv"><span class="l">Vol ann.</span><span class="v">${IND[p.t]?.vol20==null?"—":fmt(IND[p.t].vol20,1)+"%"}</span></div>
     </div>
     <div class="spark"><canvas id="pc${i}spark"></canvas></div>
     <div class="verdict">${p.verdict}</div>
@@ -388,7 +388,7 @@ function updateCard(i, p, isRadar){
   if(!isRadar){
     const pl = pnl(pr,p.cost,p.shares), pct = pl/(p.cost*p.shares)*100;
     document.getElementById("pc"+i+"pnl").innerHTML =
-      `PnL <b class="${cls(pl)}">${fmtE(pl)} (${signed(pct)}%)</b> · valore €${fmt(pr*p.shares)} · ${fmt(p.shares)} azioni × €${fmt(p.cost,3)}`;
+      `PnL <b class="${cls(pl)}">${fmtE(pl)} (${signed(pct)}%)</b> · valore €${fmt(pr*p.shares)} · ${fmt(p.shares)} azioni × €${fmt(p.cost,3)}${p.realized!=null?" · PnL realizzato "+fmtE(p.realized):""}`;
   } else {
     const pl = (pr-p.entry)*p.shares;
     document.getElementById("rc"+i+"note").innerHTML =
