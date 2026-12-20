@@ -18,6 +18,16 @@ header h1{font-size:21px;margin:0;font-weight:650;letter-spacing:.2px}
 header .sub{color:var(--mut);font-size:13px}
 #clock{margin-left:auto;font-size:13px;color:var(--mut)}
 #clock b{color:var(--txt);font-weight:600}
+.nav2{display:flex;gap:7px;overflow-x:auto;padding:5px 0 12px;margin:0 0 12px;position:sticky;top:0;z-index:5;background:rgba(14,17,22,.96);backdrop-filter:blur(8px)}
+.nav2 a{flex:0 0 auto;text-decoration:none;color:var(--mut);background:var(--card);border:1px solid var(--line);border-radius:9px;padding:8px 12px;font-size:12.5px;font-weight:650}
+.nav2 a:hover,.nav2 a:focus{color:var(--txt);border-color:var(--blu)}
+.section-note{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px 15px;color:var(--mut);font-size:13px;margin:10px 0}
+.fund-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.fund-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.fund-card h3{margin:0 0 7px;font-size:15px}
+.fund-card p{margin:5px 0;color:var(--mut);font-size:12.5px}
+.pill-muted{display:inline-block;border:1px solid var(--line);border-radius:20px;padding:3px 8px;color:var(--mut);font-size:10.5px;font-weight:700}
+html{scroll-behavior:smooth;scroll-padding-top:70px}
 #alert{border-radius:12px;padding:12px 16px;margin-bottom:16px;font-weight:600;font-size:15px;display:flex;gap:10px;align-items:center}
 #alert.ok{background:#10231a;border:1px solid #1d4030;color:var(--grn)}
 #alert.warn{background:#241d0e;border:1px solid #4a3a12;color:var(--amb)}
@@ -85,6 +95,9 @@ footer{margin-top:34px;color:var(--mut);font-size:12px;border-top:1px solid var(
   <span class="sub">+ Radar watchlist (Generali · Ferrari · Mediobanca) · fonte prezzi: Yahoo Finance</span>
   <span id="clock">richiesta <b id="clockv">—</b> · auto 60s · prezzi ritardati · Prototipo 2.0</span>
 </header>
+<nav class="nav2" aria-label="Navigazione Portafoglio Pro">
+  <a href="#overview">Panoramica</a><a href="#portfolio">Portafoglio</a><a href="#radar">Radar</a><a href="#technical">Analisi tecnica</a><a href="#fundamental">Fondamentale</a><a href="#monitoring">Monitoraggio</a><a href="#reports">Report</a>
+</nav>
 <div class="small" style="margin:-6px 0 14px;padding:8px 10px;border:1px solid var(--line);border-radius:8px">
   Fonte prezzi: Yahoo Finance Chart tramite proxy CORS pubblico. Richiesta ogni 60 secondi; ciò NON significa quotazioni in tempo reale: Euronext Milan può essere ritardata. L'endpoint Yahoo non è un'API pubblica documentata e il proxy gratuito non offre garanzia di continuità. Se la fonte non risponde, il cruscotto conserva l'ultimo prezzo valido e segnala l'errore.
 </div>
@@ -101,25 +114,46 @@ footer{margin-top:34px;color:var(--mut);font-size:12px;border-top:1px solid var(
   <p class="small" style="margin-bottom:0">Soglie: stop/target raggiunto; stop entro il 2%; target entro il 3%; variazione giornaliera oltre ±3%. Gli avvisi non eseguono ordini e non sostituiscono il monitoraggio del broker.</p>
 </section>
 
+<div id="overview"></div>
 <div class="kpis" id="kpis"></div>
 
+<div id="portfolio"></div>
 <h2 class="sec">Posizioni (parametri modificabili: azioni · carico medio · stop · target)</h2>
 <div class="cards" id="pcards"></div>
 
+<div id="radar"></div>
 <h2 class="sec">Radar — setup virtuali (parametri modificabili, capitale virtuale ~€1.000)</h2>
 <div class="cards" id="rcards"></div>
 
+<div id="technical"></div>
 <h2 class="sec">Storico 5 anni (dividendi segnati)</h2>
 <div class="tabs" id="tabs"></div>
 <div class="chartbox"><canvas id="main"></canvas></div>
 <div class="small" id="maininfo"></div>
 
-<h2 class="sec">Indicatori (dati 5 anni, aggiornati al build)</h2>
+<h2 class="sec">Indicatori tecnici (valori statici al build del 16/12/2026)</h2>
 <table id="itable">
 <thead><tr><th>Titolo</th><th>Prezzo</th><th>24h</th><th>RSI14</th><th>5g</th><th>20g</th><th>vs MM200</th><th>52w</th><th>Vol ann.</th></tr></thead>
 <tbody></tbody>
 </table>
 
+<div id="fundamental"></div>
+<h2 class="sec">Analisi fondamentale</h2>
+<div class="section-note">Questa sezione separa i dati societari verificati dalle valutazioni. Non inserisco ricavi, utili, debito, guidance o multipli non verificati: saranno mostrati solo con periodo di riferimento, data di pubblicazione e fonte. I valori tecnici incorporati nel grafico non sono dati fondamentali.</div>
+<div class="fund-grid">
+  <article class="fund-card"><h3>Enel S.p.A.</h3><span class="pill-muted">DA ALIMENTARE</span><p>Business: generazione, reti e vendita di energia.</p><p>Da integrare: ricavi, EBITDA ordinario, utile netto, indebitamento netto, investimenti, dividendo e guidance.</p><p>Fonte prevista: risultati finanziari e presentazioni ufficiali Enel.</p></article>
+  <article class="fund-card"><h3>Leonardo S.p.A.</h3><span class="pill-muted">DA ALIMENTARE</span><p>Business: aerospazio, difesa e sicurezza.</p><p>Da integrare: ordini, portafoglio ordini, ricavi, EBITA, free operating cash flow, debito e guidance.</p><p>Fonte prevista: risultati finanziari e presentazioni ufficiali Leonardo.</p></article>
+  <article class="fund-card"><h3>Brunello Cucinelli</h3><span class="pill-muted">DA ALIMENTARE</span><p>Business: moda di lusso e abbigliamento.</p><p>Da integrare: crescita ricavi, margini, utile, posizione finanziaria netta, inventario, investimenti e guidance.</p><p>Fonte prevista: risultati finanziari e comunicati ufficiali Brunello Cucinelli.</p></article>
+</div>
+
+<div id="monitoring"></div>
+<h2 class="sec">Monitoraggio e regole operative</h2>
+<div class="section-note"><b>Alert ≠ ordine.</b> Stop e target sono soglie di monitoraggio. Questa applicazione non invia ordini al broker e non può certificare l'esecuzione di una vendita. Prima di operare, verificare sempre prezzo e stato dell'ordine presso l'intermediario.</div>
+<div class="section-note" id="monitorSummary">Riepilogo dei livelli: in attesa delle quotazioni.</div>
+
+<div id="reports"></div>
+<h2 class="sec">Report ed esportazione</h2>
+<div class="section-note">L'esportazione CSV disponibile nella panoramica genera uno snapshot dei prezzi ricevuti in quel momento. Il report email automatico continua a essere gestito dal servizio esterno già configurato; il prototipo non ne modifica programmazione o credenziali.</div>
 <h2 class="sec">Dividendi 2025–26 (ricevuti, calcolati sulle azioni inserite)</h2>
 <table id="dtable">
 <thead><tr><th>Titolo</th><th>2025</th><th>2026</th><th>Totale</th><th>Prossima data attesa</th></tr></thead>
@@ -367,6 +401,17 @@ function updateCard(i, p, isRadar){
   ce.textContent = chip[0]; ce.className = "chip "+chip[1];
 }
 
+function renderMonitorSummary(){
+  const el=document.getElementById("monitorSummary");
+  if(!el) return;
+  const rows=POS.map(p=>{
+    const lv=state.live[p.t]; if(!lv) return p.name+": prezzo non disponibile";
+    const status=lv.p<p.stop?"STOP SUPERATO (solo alert)":lv.p>=p.target?"TARGET RAGGIUNTO":(dStop(lv.p,p.stop)<2?"stop vicino":"livello ordinario");
+    return p.name+": "+status+" · prezzo €"+fmt(lv.p)+" · stop €"+fmt(p.stop)+" · target €"+fmt(p.target);
+  });
+  el.innerHTML="<b>Stato delle posizioni</b><br>"+rows.join("<br>");
+}
+
 /* ---------- CSV export (real-time snapshot) ---------- */
 function exportCSV(){
   const a = alertInfo();
@@ -592,7 +637,7 @@ function applyLive(lv){
     providerLabel + ' · dati potenzialmente ritardati';
   POS.forEach((p,i)=>updateCard(i,p,false));
   RADAR.forEach((r,i)=>updateCard(i,r,true));
-  renderKPIs(); renderAlert(); renderITable();
+  renderKPIs(); renderAlert(); renderITable(); renderMonitorSummary();
   if(state.live[state.tab] && typeof mainChart !== "undefined" && mainChart?.data?.datasets?.[0]){
     const ds = mainChart.data.datasets[0];
     ds.data = HIST[state.tab].slice(0,-1).concat(state.live[state.tab].p);
@@ -654,7 +699,7 @@ document.getElementById("clock").innerHTML = 'richiesta <b id="clockv">avvio…<
 tick();
 try {
   buildCards();
-  renderKPIs(); renderAlert(); renderITable(); renderDTable(); buildMain();
+  renderKPIs(); renderAlert(); renderITable(); renderDTable(); renderMonitorSummary(); buildMain();
 } catch(initError) {
   console.error("Portafoglio Pro: errore inizializzazione interfaccia", initError);
   const alert = document.getElementById("alert");
