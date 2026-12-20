@@ -188,7 +188,8 @@ function loadParams(){
     const s = JSON.parse(localStorage.getItem(LS_KEY) || "null");
     if(!s) return;
     for(const p of POS) if(s.pos && s.pos[p.t]){
-      if(+s.pos[p.t].shares>0) p.shares = +s.pos[p.t].shares;
+      if(s.pos[p.t].shares!=null && +s.pos[p.t].shares>=0) p.shares = +s.pos[p.t].shares;
+      if(s.pos[p.t].realized!=null) p.realized = +s.pos[p.t].realized;
       if(+s.pos[p.t].cost>0) p.cost = +s.pos[p.t].cost;
       if(+s.pos[p.t].stop>0) p.stop = +s.pos[p.t].stop;
       if(+s.pos[p.t].target>0) p.target = +s.pos[p.t].target;
@@ -203,7 +204,7 @@ function loadParams(){
 }
 function saveParams(){
   const o = {pos:{}, radar:{}};
-  for(const p of POS) o.pos[p.t] = {shares:p.shares, cost:p.cost, stop:p.stop, target:p.target};
+  for(const p of POS) o.pos[p.t] = {shares:p.shares, cost:p.cost, stop:p.stop, target:p.target, realized:p.realized||0};
   for(const r of RADAR) o.radar[r.t] = {shares:r.shares, entry:r.entry, stop:r.stop, target:r.target};
   try{ localStorage.setItem(LS_KEY, JSON.stringify(o)); localStorage.setItem(CUSTOM_KEY,JSON.stringify(CUSTOM)); }catch(e){}
 }
