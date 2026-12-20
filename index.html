@@ -118,7 +118,7 @@ footer{margin-top:34px;color:var(--mut);font-size:12px;border-top:1px solid var(
 <div class="kpis" id="kpis"></div>
 
 <div id="portfolio"></div>
-<h2 class="sec">Movimenti: acquisto e vendita</h2><div class="section-note">Aggiungi nuovi titoli oppure registra acquisti successivi e vendite parziali. Il PMC degli acquisti viene ricalcolato con media ponderata. I movimenti sono salvati in questo browser.</div><div class="card" style="margin-bottom:14px"><div class="editbox" style="margin-top:0"><div><label>Operazione</label><select id="txType"><option value="buy">Acquisto</option><option value="sell">Vendita</option></select></div><div><label>Titolo esistente</label><select id="txExisting"><option value="">Nuovo titolo / inserisci sotto</option></select></div><div><label>Nome titolo (per nuovo)</label><input id="txName" placeholder="Es. Eni S.p.A."></div><div><label>Ticker Yahoo Finance (per nuovo)</label><input id="txSymbol" placeholder="Es. ENI.MI"></div><div><label>Quantità (pezzi)</label><input id="txQty" type="number" min="0.000001" step="any"></div><div><label>Prezzo per azione (€)</label><input id="txPrice" type="number" min="0.000001" step="any"></div><div class="hint">Per vendere seleziona un titolo esistente. Per un nuovo acquisto indica nome e ticker Yahoo (es. ENI.MI).</div></div><button class="btn" id="txSubmit" type="button">Registra movimento</button><div class="small" id="txStatus" aria-live="polite"></div></div><h2 class="sec">Posizioni (parametri modificabili: azioni · carico medio · stop · target)</h2>
+<h2 class="sec">Movimenti: acquisto e vendita</h2><div class="section-note">Aggiungi nuovi titoli oppure registra acquisti successivi e vendite parziali. Il PMC degli acquisti viene ricalcolato con media ponderata. I movimenti sono salvati in questo browser.</div><div class="card" style="margin-bottom:14px"><div class="editbox" style="margin-top:0"><div><label>Operazione</label><select id="txType"><option value="buy">Acquisto</option><option value="sell">Vendita</option></select></div><div><label>Titolo esistente</label><select id="txExisting"><option value="">Nuovo titolo / inserisci sotto</option></select></div><div style="grid-column:1/-1"><label>Cerca un titolo (nome, ticker o ISIN)</label><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="txLookup" placeholder="Es. Eni, ENI oppure IT0003132476" autocomplete="off" style="flex:1;min-width:220px"><button class="btn" id="txSearchBtn" type="button" style="width:auto;margin-top:0">Cerca titolo</button></div><div class="small" id="txSearchStatus" aria-live="polite">Cerca il titolo e seleziona il risultato corretto. La quotazione e lo storico saranno verificati prima del salvataggio.</div><div id="txSearchResults" style="display:grid;gap:7px;margin-top:8px"></div><div id="txSelectedInfo" class="section-note" style="display:none;margin-top:8px"></div><input id="txName" type="hidden"><input id="txSymbol" type="hidden"></div><div><label>Quantità (pezzi)</label><input id="txQty" type="number" min="0.000001" step="any"></div><div><label>Prezzo per azione (€)</label><input id="txPrice" type="number" min="0.000001" step="any"></div><div class="hint">Per un nuovo acquisto cerca il titolo e seleziona lo strumento corretto. Verifica anche il listino ufficiale Euronext prima della registrazione.</div></div><button class="btn" id="txSubmit" type="button">Registra movimento</button><div class="small" id="txStatus" aria-live="polite"></div></div><h2 class="sec">Posizioni (parametri modificabili: azioni · carico medio · stop · target)</h2>
 <div class="cards" id="pcards"></div>
 
 <div id="radar"></div>
@@ -715,6 +715,50 @@ async function loadCustomHistory(p){
   if(!rows.length) throw new Error("Storico prezzi vuoto per "+p.symbol);
   CUSTOM_HIST[p.t]=rows.map(x=>x.close); CUSTOM_DATES[p.t]=rows.map(x=>x.date);
 }
+
+let selectedInstrument=null;
+async function searchRuntimeInstrument(){
+ const q=document.getElementById("txLookup").value.trim(),status=document.getElementById("txSearchStatus"),box=document.getElementById("txSearchResults"),info=document.getElementById("txSelectedInfo");
+ if(q.length<2){status.textContent="Inserisci almeno due caratteri.";return;}
+ status.textContent="Ricerca strumenti in corso…";box.innerHTML="";info.style.display="none";selectedInstrument=null;
+ document.getElementById("txName").value="";document.getElementById("txSymbol").value="";
+ try{
+  const target="https://query1.finance.yahoo.com/v1/finance/search?q="+encodeURIComponent(q)+"&quotesCount=15&newsCount=0";
+  const response=await fetch(PRICE_SOURCE.proxy+target,{credentials:"omit",cache:"no-store"});
+  if(!response.ok)throw new Error("Servizio di ricerca non disponibile ("+response.status+").");
+  const data=await response.json(),items=(data.quotes||[]).filter(x=>x.symbol&&["EQUITY","ETF","MUTUALFUND","INDEX"].includes(x.quoteType));
+  if(!items.length)throw new Error("Nessuno strumento trovato. Prova con il nome completo o il ticker.");
+  items.slice(0,12).forEach(item=>{
+   const btn=document.createElement("button");btn.type="button";btn.className="btn";btn.style.cssText="text-align:left;margin:0;width:100%";
+   btn.textContent=[item.longname||item.shortname||item.symbol,item.symbol,item.exchange||item.exchDisp||"",item.quoteType||""].filter(Boolean).join(" · ");
+   btn.addEventListener("click",()=>selectRuntimeInstrument(item));box.appendChild(btn);
+  });
+  status.textContent="Trovati "+items.length+" risultati. Controlla nome, mercato e ticker prima di selezionare.";
+ }catch(e){status.textContent="Ricerca non riuscita: "+(e.message||e);}
+}
+async function selectRuntimeInstrument(item){
+ const status=document.getElementById("txSearchStatus"),info=document.getElementById("txSelectedInfo");status.textContent="Verifica disponibilità dello storico…";
+ try{
+  const symbol=String(item.symbol||"").toUpperCase();if(!symbol)throw new Error("Ticker assente.");
+  const url="https://query1.finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(symbol)+"?range=5y&interval=1d";
+  const response=await fetch(PRICE_SOURCE.proxy+url,{credentials:"omit",cache:"no-store"});
+  if(!response.ok)throw new Error("Yahoo non ha restituito lo storico per "+symbol+".");
+  const body=await response.json(),result=body?.chart?.result?.[0],meta=result?.meta;
+  if(!result||!meta||!(result.timestamp||[]).length)throw new Error("Storico non disponibile per "+symbol+".");
+  selectedInstrument={name:item.longname||item.shortname||symbol,symbol,exchange:item.exchange||item.exchDisp||"Non indicato",currency:meta.currency||""};
+  document.getElementById("txName").value=selectedInstrument.name;document.getElementById("txSymbol").value=symbol;
+  info.style.display="block";info.innerHTML="";
+  const title=document.createElement("strong");title.textContent=selectedInstrument.name+" · "+symbol;
+  const line=document.createElement("div");line.textContent="Mercato indicato da Yahoo: "+selectedInstrument.exchange+" · Valuta: "+selectedInstrument.currency;
+  const note=document.createElement("div");note.className="small";note.textContent="Storico Yahoo verificato. Yahoo è una fonte secondaria, non il listino ufficiale.";
+  const link=document.createElement("a");link.href="https://live.euronext.com/it/markets/milan/equities/list";link.target="_blank";link.rel="noopener noreferrer";link.textContent="Verifica ISIN e ammissione alla negoziazione sul listino ufficiale Euronext";
+  info.append(title,line,note,link);
+  status.textContent="Strumento selezionato. Verifica che mercato e strumento corrispondano al tuo investimento.";
+ }catch(e){selectedInstrument=null;document.getElementById("txName").value="";document.getElementById("txSymbol").value="";status.textContent="Verifica non superata: "+(e.message||e);}
+}
+document.getElementById("txSearchBtn")?.addEventListener("click",searchRuntimeInstrument);
+document.getElementById("txLookup")?.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();searchRuntimeInstrument();}});
+
 function addRuntimeHolding(name,symbol,qty,price){
   const clean=symbol.trim().toUpperCase();
   const t="USR:"+clean;
@@ -734,11 +778,12 @@ async function submitTransaction(){
     if(type==="sell"&&!p) throw new Error("Per una vendita devi selezionare un titolo già presente.");
     if(!p){
       if(type!=="buy") throw new Error("Per registrare una vendita seleziona il titolo.");
-      if(!name||!symbol) throw new Error("Per il nuovo titolo inserisci nome e ticker Yahoo Finance.");
-      p=addRuntimeHolding(name,symbol,qty,price);
-      status.textContent="Titolo aggiunto. Recupero lo storico quinquennale e la quotazione…";
-      await loadCustomHistory(p);
-      const q=await fetchYahooQuote(p.t); state.live[p.t]=q;
+      if(!name||!symbol||!selectedInstrument||selectedInstrument.symbol!==symbol) throw new Error("Cerca e seleziona prima uno strumento dall’elenco dei risultati.");
+      const candidate={t:"USR:"+symbol.toUpperCase(),name:name.trim(),symbol:symbol.toUpperCase(),shares:qty,cost:price,stop:price*.9,target:price*1.15,verdict:"Posizione inserita dall'utente",custom:true,realized:0};
+      status.textContent="Verifico storico e quotazione prima di creare la posizione…";
+      await loadCustomHistory(candidate);
+      const q=await fetchYahooQuote(candidate.t);
+      p=addRuntimeHolding(name,symbol,qty,price); state.live[p.t]=q;
     }else if(type==="buy"){
       const oldValue=p.shares*p.cost, addedValue=qty*price;
       p.shares+=qty; p.cost=(oldValue+addedValue)/p.shares;
@@ -751,7 +796,7 @@ async function submitTransaction(){
     saveParams(); refreshTickerLists(); buildCards(); renderKPIs(); renderAlert(); renderITable(); renderDTable(); renderMonitorSummary(); buildMain();
     status.textContent=type==="buy"?"Acquisto registrato. PMC e quantità aggiornati.":"Vendita registrata. Quantità residua e P&L realizzato aggiornati.";
     document.getElementById("txQty").value=""; document.getElementById("txPrice").value="";
-    document.getElementById("txName").value=""; document.getElementById("txSymbol").value="";
+    document.getElementById("txName").value=""; document.getElementById("txSymbol").value=""; document.getElementById("txLookup").value=""; document.getElementById("txSearchResults").innerHTML=""; document.getElementById("txSelectedInfo").style.display="none"; selectedInstrument=null;
     if(type==="buy"&&p.custom) status.textContent+=" Grafico storico e quotazione caricati.";
   }catch(e){status.textContent="Operazione non completata: "+(e.message||e);console.error(e);}
 }
