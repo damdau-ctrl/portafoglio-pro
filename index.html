@@ -699,10 +699,20 @@ async function tick(){
 
 
 /* ---------- runtime portfolio transactions ---------- */
+function renderExistingTransactionOptions(){
+  const sel=document.getElementById("txExisting");
+  if(!sel) return;
+  const type=document.getElementById("txType")?.value||"buy";
+  const current=sel.value;
+  const available=type==="sell"?POS.filter(p=>Number(p.shares)>0):POS;
+  sel.innerHTML='<option value="">'+(type==="sell"?"Seleziona un titolo posseduto":"Nuovo titolo / seleziona esistente")+'</option>'+
+    available.map(p=>'<option value="'+p.t+'">'+p.name+' · '+fmt(p.shares)+' azioni</option>').join("");
+  if(available.some(p=>p.t===current)) sel.value=current;
+  else sel.value="";
+}
 function refreshTickerLists(){
   ALL=[...POS.map(p=>p.t),...RADAR.map(r=>r.t)]; ALLT=new Set(ALL);
-  const sel=document.getElementById("txExisting");
-  if(sel) sel.innerHTML='<option value="">Nuovo titolo / inserisci sotto</option>'+POS.map(p=>'<option value="'+p.t+'">'+p.name+'</option>').join("");
+  renderExistingTransactionOptions();
 }
 async function loadCustomHistory(p){
   const url="https://query1.finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(p.symbol)+"?range=5y&interval=1d&events=div";
@@ -803,7 +813,7 @@ async function submitTransaction(){
   }catch(e){status.textContent="Operazione non completata: "+(e.message||e);console.error(e);}
 }
 document.getElementById("txSubmit")?.addEventListener("click",submitTransaction);
-document.getElementById("txType")?.addEventListener("change",e=>{document.getElementById("txExisting").disabled=false;});
+document.getElementById("txType")?.addEventListener("change",e=>{document.getElementById("txExisting").disabled=false;renderExistingTransactionOptions();document.getElementById("txLookup").value="";document.getElementById("txSearchResults").innerHTML="";document.getElementById("txSelectedInfo").style.display="none";document.getElementById("txName").value="";document.getElementById("txSymbol").value="";selectedInstrument=null;});
 refreshTickerLists();
 async function restoreCustomCharts(){
   const customPositions=POS.filter(p=>p.custom);
