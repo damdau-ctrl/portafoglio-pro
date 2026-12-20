@@ -118,7 +118,7 @@ footer{margin-top:34px;color:var(--mut);font-size:12px;border-top:1px solid var(
 <div class="kpis" id="kpis"></div>
 
 <div id="portfolio"></div>
-<h2 class="sec">Posizioni (parametri modificabili: azioni · carico medio · stop · target)</h2>
+<h2 class="sec">Movimenti: acquisto e vendita</h2><div class="section-note">Aggiungi nuovi titoli oppure registra acquisti successivi e vendite parziali. Il PMC degli acquisti viene ricalcolato con media ponderata. I movimenti sono salvati in questo browser.</div><div class="card" style="margin-bottom:14px"><div class="editbox" style="margin-top:0"><div><label>Operazione</label><select id="txType"><option value="buy">Acquisto</option><option value="sell">Vendita</option></select></div><div><label>Titolo esistente</label><select id="txExisting"><option value="">Nuovo titolo / inserisci sotto</option></select></div><div><label>Nome titolo (per nuovo)</label><input id="txName" placeholder="Es. Eni S.p.A."></div><div><label>Ticker Yahoo Finance (per nuovo)</label><input id="txSymbol" placeholder="Es. ENI.MI"></div><div><label>Quantità (pezzi)</label><input id="txQty" type="number" min="0.000001" step="any"></div><div><label>Prezzo per azione (€)</label><input id="txPrice" type="number" min="0.000001" step="any"></div><div class="hint">Per vendere seleziona un titolo esistente. Per un nuovo acquisto indica nome e ticker Yahoo (es. ENI.MI).</div></div><button class="btn" id="txSubmit" type="button">Registra movimento</button><div class="small" id="txStatus" aria-live="polite"></div></div><h2 class="sec">Posizioni (parametri modificabili: azioni · carico medio · stop · target)</h2>
 <div class="cards" id="pcards"></div>
 
 <div id="radar"></div>
@@ -175,8 +175,11 @@ const D = window.DATA;
 const HIST = D.hist, DATES = D.dates, IND = D.ind, DIVS = D.divs;
 const COLS = ["name","description","close","change","volume","open","high","low"];
 const POS = D.pos, RADAR = D.radar;
-const ALL = [...POS.map(p=>p.t), ...RADAR.map(r=>r.t)];
-const ALLT = new Set(ALL);
+const CUSTOM_KEY = "ppro2_custom_holdings_v1";
+let CUSTOM=[]; try{CUSTOM=JSON.parse(localStorage.getItem(CUSTOM_KEY)||"[]");if(!Array.isArray(CUSTOM))CUSTOM=[];}catch(e){CUSTOM=[];}
+for(const p of CUSTOM){p.custom=true;if(!POS.some(x=>x.t===p.t))POS.push(p);}
+let ALL=[...POS.map(p=>p.t),...RADAR.map(r=>r.t)]; let ALLT=new Set(ALL);
+const CUSTOM_HIST={}, CUSTOM_DATES={};
 const LS_KEY = "ppro2_params_v1";
 
 /* ---------- user parameters (editable + persisted) ---------- */
@@ -202,7 +205,7 @@ function saveParams(){
   const o = {pos:{}, radar:{}};
   for(const p of POS) o.pos[p.t] = {shares:p.shares, cost:p.cost, stop:p.stop, target:p.target};
   for(const r of RADAR) o.radar[r.t] = {shares:r.shares, entry:r.entry, stop:r.stop, target:r.target};
-  try{ localStorage.setItem(LS_KEY, JSON.stringify(o)); }catch(e){}
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(o)); localStorage.setItem(CUSTOM_KEY,JSON.stringify(CUSTOM)); }catch(e){}
 }
 
 /* ---------- helpers ---------- */
@@ -314,8 +317,8 @@ function wireEdit(kind, i, p){
 function afterEdit(){ saveParams(); buildCards(); renderKPIs(); renderAlert(); renderDTable(); drawMain(); }
 
 function sparkCfg(p){
-  const d = HIST[p.t].slice(-120);
-  const labels = DATES.slice(-120);
+  const source=HIST[p.t]||CUSTOM_HIST[p.t]||[]; const d=source.slice(-120);
+  const labels=(CUSTOM_DATES[p.t]||DATES).slice(-120);
   const ds = [{data:d, borderColor:"#58a6ff", borderWidth:1.5, pointRadius:0, tension:.25, fill:true,
     backgroundColor:"rgba(88,166,255,.07)"}];
   if(p.stop) ds.push({data:d.map(()=>p.stop), borderColor:"#f85149", borderWidth:1, borderDash:[4,4], pointRadius:0, fill:false});
@@ -476,7 +479,8 @@ function buildMain(){
 }
 function drawMain(){
   const t = state.tab, p = tickSpec(t);
-  const d = HIST[t];
+  const d = HIST[t] || CUSTOM_HIST[t] || [];
+  const chartDates=CUSTOM_DATES[t]||DATES;
   const base = [{label:"Prezzo", data:d, borderColor:"#58a6ff", borderWidth:1.8, pointRadius:0, tension:.15, fill:true,
     backgroundColor:"rgba(88,166,255,.05)"}];
   const lines = [];
@@ -494,7 +498,7 @@ function drawMain(){
     pointBorderColor:"#0e1116", borderColor:"transparent", showLine:false,
     _divdates:divDateFull});
   if(mainChart) mainChart.destroy();
-  mainChart = new Chart(document.getElementById("main"), {type:"line", data:{labels:DATES, datasets:base},
+  mainChart = new Chart(document.getElementById("main"), {type:"line", data:{labels:chartDates, datasets:base},
     options:{responsive:true, maintainAspectRatio:false, animation:false,
       interaction:{mode:"index", intersect:false},
       plugins:{legend:{labels:{color:"#8b949e", boxWidth:12, font:{size:11}}},
@@ -508,28 +512,29 @@ function drawMain(){
         y:{ticks:{color:"#8b949e", font:{size:11}, callback:v=>"€"+v}, grid:{color:"#1d2430"}}
       }}});
   document.getElementById("maininfo").textContent =
-    `${p.name} · ${DATES[0]} → ${DATES[DATES.length-1]} · min €${fmt(Math.min(...d))} · max €${fmt(Math.max(...d))} · dividendi segnati: ${(DIVS[t]||[]).length}`;
+    `${p.name} · ${chartDates[0]||"—"} → ${chartDates[chartDates.length-1]||"—"} · min €${fmt(Math.min(...d))} · max €${fmt(Math.max(...d))} · dividendi segnati: ${(DIVS[t]||[]).length}`;
 }
 
 /* ---------- tables ---------- */
 function renderITable(){
   document.querySelector("#itable tbody").innerHTML = ALL.map(t=>{
-    const p = tickSpec(t), i = IND[t], lv = state.live[t];
+    const p = tickSpec(t), i = IND[t]||{}, lv = state.live[t];
     if(!lv) return "";
     return `<tr><td>${p.name}</td>
       <td>€${fmt(lv.p)}</td>
       <td class="${cls(lv.chg)}">${signed(lv.chg)}%</td>
-      <td>${fmt(i.rsi,1)}</td>
-      <td class="${cls(i.chg5)}">${signed(i.chg5)}%</td>
-      <td class="${cls(i.chg20)}">${signed(i.chg20)}%</td>
-      <td class="${cls(i.vs200)}">${signed(i.vs200)}%</td>
-      <td>${fmt(i.low52)} – ${fmt(i.high52)}</td>
-      <td>${fmt(i.vol20,1)}%</td></tr>`;
+      <td>${i.rsi==null?"—":fmt(i.rsi,1)}</td>
+      <td class="${cls(i.chg5)}">${i.chg5==null?"—":signed(i.chg5)+"%"}</td>
+      <td class="${cls(i.chg20)}">${i.chg20==null?"—":signed(i.chg20)+"%"}</td>
+      <td class="${cls(i.vs200)}">${i.vs200==null?"—":signed(i.vs200)+"%"}</td>
+      <td>${i.low52==null?"—":fmt(i.low52)+" – "+fmt(i.high52)}</td>
+      <td>${i.vol20==null?"—":fmt(i.vol20,1)+"%"}</td></tr>`;
   }).join("");
 }
 function renderDTable(){
   const nxt = {"MIL:ENEL":"20/01/2027 (st. 0,23–0,24)","MIL:LDO":"22/06/2027 (st. 0,63–0,65)","MIL:BC":"18/05/2027 (st. 1,04–1,10)"};
   const rows = POS.map(p=>{
+    if(p.custom) return `<tr><td>${p.name}</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>`;
     let s25=0, s26=0;
     for(const dv of DIVS[p.t]){ const y=+dv.date.slice(0,4);
       if(y===2025) s25+=dv.amount*p.shares; else if(y===2026) s26+=dv.amount*p.shares; }
@@ -561,7 +566,7 @@ let lastSuccessfulFetch = null;
 let lastProviderTimes = {};
 
 async function fetchYahooQuote(portfolioTicker){
-  const symbol = PRICE_SOURCE.symbols[portfolioTicker];
+  const symbol = PRICE_SOURCE.symbols[portfolioTicker] || POS.find(p=>p.t===portfolioTicker)?.symbol;
   if(!symbol) throw new Error("Ticker Yahoo non configurato: "+portfolioTicker);
   const target = "https://query1.finance.yahoo.com/v8/finance/chart/" +
     encodeURIComponent(symbol) + "?range=1d&interval=1m&includePrePost=false";
@@ -632,7 +637,7 @@ function applyLive(lv){
   const providerLabel = oldestProviderDate ? ' · dato fonte almeno fino alle ' +
     oldestProviderDate.toLocaleTimeString("it-IT") : '';
   clock.innerHTML = 'richiesta <b>' + lastSuccessfulFetch.toLocaleTimeString("it-IT") +
-    '</b> · ' + updated + '/6 titoli' + (providerErrors.length ?
+    '</b> · ' + updated + '/' + ALL.length + ' titoli' + (providerErrors.length ?
     ' · <span style="color:var(--amb)">'+providerErrors.length+' errori</span>' : '') +
     providerLabel + ' · dati potenzialmente ritardati';
   POS.forEach((p,i)=>updateCard(i,p,false));
@@ -646,7 +651,7 @@ function applyLive(lv){
   POS.forEach((p,i)=>{
     const c=window["pc"+i+"spark"];
     if(c && state.live[p.t] && c.data?.datasets?.[0]){
-      c.data.datasets[0].data=HIST[p.t].slice(-120).slice(0,-1).concat(state.live[p.t].p);
+      c.data.datasets[0].data=(HIST[p.t]||CUSTOM_HIST[p.t]||[]).slice(-120).slice(0,-1).concat(state.live[p.t].p);
       c.update("none");
     }
   });
@@ -690,6 +695,68 @@ async function tick(){
     tickTimer = setTimeout(tick, PRICE_SOURCE.intervalMs);
   }
 }
+
+
+/* ---------- runtime portfolio transactions ---------- */
+function refreshTickerLists(){
+  ALL=[...POS.map(p=>p.t),...RADAR.map(r=>r.t)]; ALLT=new Set(ALL);
+  const sel=document.getElementById("txExisting");
+  if(sel) sel.innerHTML='<option value="">Nuovo titolo / inserisci sotto</option>'+POS.map(p=>'<option value="'+p.t+'">'+p.name+'</option>').join("");
+}
+async function loadCustomHistory(p){
+  const url="https://query1.finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(p.symbol)+"?range=5y&interval=1d&events=div";
+  const proxy=PRICE_SOURCE.proxy+url;
+  const response=await fetch(proxy,{credentials:"omit",cache:"no-store"});
+  if(!response.ok) throw new Error("Storico non disponibile per "+p.symbol);
+  const body=await response.json(), result=body?.chart?.result?.[0];
+  if(!result) throw new Error(body?.chart?.error?.description||"Storico Yahoo non disponibile");
+  const q=result.indicators?.quote?.[0], rows=(result.timestamp||[]).map((ts,i)=>({date:new Date(ts*1000).toISOString().slice(0,10),close:Number(q?.close?.[i])})).filter(x=>Number.isFinite(x.close)&&x.close>0);
+  if(!rows.length) throw new Error("Storico prezzi vuoto per "+p.symbol);
+  CUSTOM_HIST[p.t]=rows.map(x=>x.close); CUSTOM_DATES[p.t]=rows.map(x=>x.date);
+}
+function addRuntimeHolding(name,symbol,qty,price){
+  const clean=symbol.trim().toUpperCase();
+  const t="USR:"+clean;
+  if(ALLT.has(t)||POS.some(p=>p.symbol===clean)) throw new Error("Questo titolo è già presente nel portafoglio.");
+  const p={t,name:name.trim(),symbol:clean,shares:qty,cost:price,stop:price*.9,target:price*1.15,verdict:"Posizione inserita dall'utente",custom:true,realized:0};
+  POS.push(p); CUSTOM.push(p); state.live[t]=null;
+  return p;
+}
+async function submitTransaction(){
+  const type=document.getElementById("txType").value, selected=document.getElementById("txExisting").value;
+  const name=document.getElementById("txName").value.trim(), symbol=document.getElementById("txSymbol").value.trim();
+  const qty=Number(document.getElementById("txQty").value), price=Number(document.getElementById("txPrice").value);
+  const status=document.getElementById("txStatus");
+  try{
+    if(!(qty>0&&price>0&&Number.isFinite(qty)&&Number.isFinite(price))) throw new Error("Inserisci quantità e prezzo validi, entrambi maggiori di zero.");
+    let p=selected?POS.find(x=>x.t===selected):null;
+    if(type==="sell"&&!p) throw new Error("Per una vendita devi selezionare un titolo già presente.");
+    if(!p){
+      if(type!=="buy") throw new Error("Per registrare una vendita seleziona il titolo.");
+      if(!name||!symbol) throw new Error("Per il nuovo titolo inserisci nome e ticker Yahoo Finance.");
+      p=addRuntimeHolding(name,symbol,qty,price);
+      status.textContent="Titolo aggiunto. Recupero lo storico quinquennale e la quotazione…";
+      await loadCustomHistory(p);
+      const q=await fetchYahooQuote(p.t); state.live[p.t]=q;
+    }else if(type==="buy"){
+      const oldValue=p.shares*p.cost, addedValue=qty*price;
+      p.shares+=qty; p.cost=(oldValue+addedValue)/p.shares;
+    }else{
+      if(qty>p.shares) throw new Error("La quantità venduta supera le azioni possedute.");
+      p.realized=(p.realized||0)+(price-p.cost)*qty;
+      p.shares-=qty;
+      if(p.shares<0.0000001) p.shares=0;
+    }
+    saveParams(); refreshTickerLists(); buildCards(); renderKPIs(); renderAlert(); renderITable(); renderDTable(); renderMonitorSummary(); buildMain();
+    status.textContent=type==="buy"?"Acquisto registrato. PMC e quantità aggiornati.":"Vendita registrata. Quantità residua e P&L realizzato aggiornati.";
+    document.getElementById("txQty").value=""; document.getElementById("txPrice").value="";
+    document.getElementById("txName").value=""; document.getElementById("txSymbol").value="";
+    if(type==="buy"&&p.custom) status.textContent+=" Grafico storico e quotazione caricati.";
+  }catch(e){status.textContent="Operazione non completata: "+(e.message||e);console.error(e);}
+}
+document.getElementById("txSubmit")?.addEventListener("click",submitTransaction);
+document.getElementById("txType")?.addEventListener("change",e=>{document.getElementById("txExisting").disabled=false;});
+refreshTickerLists();
 
 /* ---------- init ---------- */
 loadParams();
